@@ -31,6 +31,23 @@ if (!isset($app) || !($app instanceof Engine) || !($config instanceof Config)) {
 }
 
 // ---------------------------------------------------------------------------
+// Session (flightphp/session)
+// ---------------------------------------------------------------------------
+$sessionOptions = [
+    'prefix' => (string) $config->get('session.prefix', 'flight_sess_'),
+    'auto_commit' => true,
+];
+$savePath = $config->get('session.save_path');
+if ($savePath !== null && $savePath !== '') {
+    $sessionOptions['save_path'] = (string) $savePath;
+}
+// Defer session start on CLI
+if (PHP_SAPI === 'cli') {
+    $sessionOptions['start_session'] = false;
+}
+$session = new Session($sessionOptions);
+
+// ---------------------------------------------------------------------------
 // Tracy
 // ---------------------------------------------------------------------------
 $logDir = $projectRoot . $ds . 'app' . $ds . 'log';
@@ -82,6 +99,13 @@ $twig->addGlobal('csp_nonce', $nonce);
 $twig->addGlobal('app_env', $config->env());
 // Always trailing slash so {{ base_url }}posts joins correctly under subpaths
 $twig->addGlobal('base_url', $config->baseUrl());
+$twig->addGlobal('auth_user_id', $session->get('auth_user_id'));
+$logoutToken = $session->get('deconnexion_csrf_token');
+if (!is_string($logoutToken) || preg_match('/\A[a-f0-9]{64}\z/', $logoutToken) !== 1) {
+    $logoutToken = bin2hex(random_bytes(32));
+    $session->set('deconnexion_csrf_token', $logoutToken);
+}
+$twig->addGlobal('logout_csrf_token', $logoutToken);
 
 // Map Flight render → Twig (single documented view path)
 $app->map('render', function (string $template, array $data = []) use ($app, $twig) {
@@ -91,23 +115,6 @@ $app->map('render', function (string $template, array $data = []) use ($app, $tw
     }
     $app->response()->write($twig->render($template, $data));
 });
-
-// ---------------------------------------------------------------------------
-// Session (flightphp/session)
-// ---------------------------------------------------------------------------
-$sessionOptions = [
-    'prefix' => (string) $config->get('session.prefix', 'flight_sess_'),
-    'auto_commit' => true,
-];
-$savePath = $config->get('session.save_path');
-if ($savePath !== null && $savePath !== '') {
-    $sessionOptions['save_path'] = (string) $savePath;
-}
-// Defer session start on CLI
-if (PHP_SAPI === 'cli') {
-    $sessionOptions['start_session'] = false;
-}
-$session = new Session($sessionOptions);
 
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)

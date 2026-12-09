@@ -27,6 +27,8 @@ $router->group('', function (Router $router) use ($config) {
             $router->post('/', [ConnexionController::class, 'authenticate']);
         });
 
+        $router->post('/deconnexion', [ConnexionController::class, 'logout']);
+
         $router->group('/inscription', function (Router $router) {
             $router->get('/', [InscriptionController::class, 'register']);
             $router->post('/', [InscriptionController::class, 'store']);

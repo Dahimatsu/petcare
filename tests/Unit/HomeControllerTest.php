@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Utils\Config;
 use App\Controller\HomeController;
 use flight\Engine;
+use flight\Session;
 use PHPUnit\Framework\TestCase;
 
 class HomeControllerTest extends TestCase
@@ -37,7 +38,12 @@ class HomeControllerTest extends TestCase
             ],
         ]);
 
-        $controller = new HomeController($app, $config);
+        $session = $this->getMockBuilder(Session::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $session->method('get')->willReturn(null);
+
+        $controller = new HomeController($app, $config, $session);
         $controller->index();
     }
 }

@@ -109,6 +109,43 @@ class ConnexionControllerTest extends TestCase
         $controller->authenticate();
     }
 
+    public function testLogoutClearsSessionRegeneratesIdAndRedirects(): void
+    {
+        $token = str_repeat('f', 64);
+        $app = $this->createAppMock(new Response(), ['_csrf_token' => $token]);
+        $app->expects($this->once())->method('redirect')->with('/');
+        $session = $this->createSessionMock($token);
+        $session->expects($this->once())->method('clear');
+        $session->expects($this->once())->method('regenerate')->with(true);
+        $session->expects($this->once())->method('set')->with('deconnexion_effectuee', true);
+
+        $controller = new ConnexionController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $session
+        );
+        $controller->logout();
+    }
+
+    public function testLogoutRejectsInvalidCsrfTokenWithoutChangingSession(): void
+    {
+        $response = new Response();
+        $app = $this->createAppMock($response, ['_csrf_token' => 'invalid']);
+        $app->expects($this->never())->method('redirect');
+        $session = $this->createSessionMock(str_repeat('f', 64));
+        $session->expects($this->never())->method('clear');
+        $session->expects($this->never())->method('regenerate');
+
+        $controller = new ConnexionController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $session
+        );
+        $controller->logout();
+
+        $this->assertSame(403, $response->status());
+    }
+
     public function testAuthenticateReturnsGenericErrorForWrongPassword(): void
     {
         $token = str_repeat('b', 64);

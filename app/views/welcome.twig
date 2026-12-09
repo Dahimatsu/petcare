@@ -5,6 +5,7 @@
 {% block body %}
 <div class="card">
     <h1>Welcome to FlightPHP</h1>
+    {% if logout_success %}<p role="status">Vous êtes déconnecté.</p>{% endif %}
     {% if message %}
         <p>{{ message }}</p>
     {% endif %}

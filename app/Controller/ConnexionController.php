@@ -12,6 +12,7 @@ use flight\util\Collection;
 class ConnexionController
 {
     private const CSRF_TOKEN_KEY = 'connexion_csrf_token';
+    private const LOGOUT_CSRF_TOKEN_KEY = 'deconnexion_csrf_token';
     private const AUTH_USER_ID_KEY = 'auth_user_id';
     private const INVALID_CREDENTIALS_MESSAGE = 'Identifiants invalides ou compte inactif.';
 
@@ -34,6 +35,23 @@ class ConnexionController
     public function login(): void
     {
         $this->renderForm($this->getCsrfToken(), ['email' => ''], []);
+    }
+
+    public function logout(): void
+    {
+        $input = $this->app->request()->data->getData();
+        $postedToken = $input['_csrf_token'] ?? null;
+        $csrfToken = $this->session->get(self::LOGOUT_CSRF_TOKEN_KEY);
+
+        if (!is_string($csrfToken) || !is_string($postedToken) || !hash_equals($csrfToken, $postedToken)) {
+            $this->app->response()->status(403);
+            return;
+        }
+
+        $this->session->clear();
+        $this->session->regenerate(true);
+        $this->session->set('deconnexion_effectuee', true);
+        $this->app->redirect('/');
     }
 
     public function authenticate(): void

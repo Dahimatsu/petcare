@@ -3,7 +3,7 @@ VALUES
     ('Visiteur'),
     ('Utilisateur'),
     ('Gestionnaire'),
-    ('Admninistrateur');
+    ('Administrateur');
 
 INSERT INTO type_animal (libelle)
 VALUES

@@ -89,7 +89,7 @@ When adding pages with third-party scripts, styles, or iframes, **update CSP del
 
 - Client management routes require an active account with the `Gestionnaire` or `Administrateur` role. The middleware checks the current role and active status in the database on each request, including form submissions.
 - Keep public demonstration routes (such as the sample posts API) separate from clinic data routes.
-- Apply `ClinicManagementMiddleware` to future inventory routes so stock pages and actions stay limited to managers and administrators.
+- Add each new route to `RouteAuthorizationMiddleware` before wiring it in, and assign its role policy explicitly. Inventory routes should be limited to managers and administrators.
 
 ---
 

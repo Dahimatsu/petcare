@@ -1,0 +1,12 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Client introuvable — Petcare{% endblock %}
+
+{% block body %}
+<div class="card">
+    <p class="muted">Erreur 404</p>
+    <h1>Client introuvable</h1>
+    <p>Aucun client ne correspond à l’identifiant {{ identifier }}.</p>
+    <p><a href="{{ base_url }}clients">Retour à la liste des clients</a></p>
+</div>
+{% endblock %}

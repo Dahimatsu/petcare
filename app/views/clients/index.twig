@@ -1,0 +1,25 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Clients — Petcare{% endblock %}
+
+{% block body %}
+<div class="card">
+    <h1>Clients</h1>
+    {% if clients %}
+        <ul class="posts">
+            {% for client in clients %}
+                <li>
+                    <a href="{{ base_url }}clients/{{ client.id }}">
+                        {{ client.prenom ? client.prenom ~ ' ' : '' }}{{ client.nom }}
+                    </a>
+                    {% if client.telephone %}
+                        <span class="muted">— {{ client.telephone }}</span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="muted">Aucun client enregistré pour le moment.</p>
+    {% endif %}
+</div>
+{% endblock %}

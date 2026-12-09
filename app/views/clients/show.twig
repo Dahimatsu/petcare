@@ -1,0 +1,14 @@
+{% extends 'layout.twig' %}
+
+{% block title %}{{ client.prenom ? client.prenom ~ ' ' : '' }}{{ client.nom }} — Petcare{% endblock %}
+
+{% block body %}
+<div class="card">
+    <p class="muted"><a href="{{ base_url }}clients">← Tous les clients</a></p>
+    <h1>{{ client.prenom ? client.prenom ~ ' ' : '' }}{{ client.nom }}</h1>
+    {% if client.email %}<p><strong>Email :</strong> {{ client.email }}</p>{% endif %}
+    {% if client.telephone %}<p><strong>Téléphone :</strong> {{ client.telephone }}</p>{% endif %}
+    {% if client.adresse %}<p><strong>Adresse :</strong> {{ client.adresse }}</p>{% endif %}
+    {% if client.created_at %}<p class="muted">Client créé le {{ client.created_at }}</p>{% endif %}
+</div>
+{% endblock %}

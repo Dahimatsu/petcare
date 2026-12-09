@@ -10,6 +10,8 @@
 
 use App\Controller\HomeController;
 use App\Controller\ClientController;
+use App\Controller\ConnexionController;
+use App\Controller\InscriptionController;
 use App\Controller\PostController;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
@@ -18,8 +20,19 @@ use flight\net\Router;
 $router->group('', function (Router $router) use ($config) {
     $router->get('/', [HomeController::class, 'index']);
 
-    // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.
+    // Database-backed pages require SimplePdo. Skip when DB is disabled.
     if (DatabaseFactory::isEnabled($config)) {
+        $router->group('/connexion', function (Router $router) {
+            $router->get('/', [ConnexionController::class, 'login']);
+            $router->post('/', [ConnexionController::class, 'authenticate']);
+        });
+
+        $router->group('/inscription', function (Router $router) {
+            $router->get('/', [InscriptionController::class, 'register']);
+            $router->post('/', [InscriptionController::class, 'store']);
+            $router->get('/confirmation', [InscriptionController::class, 'confirmation']);
+        });
+
         $router->group('/clients', function (Router $router) {
             $router->get('/', [ClientController::class, 'index']);
             $router->get('/create', [ClientController::class, 'create']);

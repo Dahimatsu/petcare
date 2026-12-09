@@ -66,6 +66,7 @@ When adding pages with third-party scripts, styles, or iframes, **update CSP del
 - Validate and authorize **server-side**; never trust client-only checks.
 - Client create, edit, and delete forms validate a per-session CSRF token before accepting a POST.
 - Client deletion is blocked while patients, orders, or invoices reference the client.
+- Public registration assigns the `Visiteur` role server-side, hashes passwords, and keeps new accounts inactive until activation.
 
 ---
 

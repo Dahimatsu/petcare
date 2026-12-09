@@ -88,7 +88,7 @@ class ClientControllerTest extends TestCase
         $session->expects($this->once())
             ->method('set')
             ->with(
-                'client_create_csrf_token',
+                'client_form_csrf_token',
                 $this->callback(static function ($token) use (&$tokenWasStored): bool {
                     $tokenWasStored = is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1;
                     return $tokenWasStored;
@@ -188,7 +188,7 @@ class ClientControllerTest extends TestCase
         $session = $this->createSessionMock($token);
         $session->expects($this->once())
             ->method('delete')
-            ->with('client_create_csrf_token');
+            ->with('client_form_csrf_token');
 
         $controller = new ClientController($app, $db, $session);
         $controller->store();
@@ -201,6 +201,107 @@ class ClientControllerTest extends TestCase
         $this->assertSame('miora@example.test', $client->email);
         $this->assertNull($client->telephone);
         $this->assertSame('Antananarivo', $client->adresse);
+    }
+
+    public function testEditRendersExistingValuesAndCsrfToken(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec(
+            "INSERT INTO client (nom, prenom, email, telephone, adresse) "
+            . "VALUES ('Rakoto', 'Miora', 'miora@example.test', '0340000000', 'Antananarivo')"
+        );
+        $token = str_repeat('d', 64);
+        $app = $this->createAppMock(new Response());
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/edit', $this->callback(static function (array $data) use ($token): bool {
+                return $data['client_id'] === 1
+                    && $data['csrf_token'] === $token
+                    && $data['values']['nom'] === 'Rakoto'
+                    && $data['values']['prenom'] === 'Miora'
+                    && $data['values']['email'] === 'miora@example.test';
+            }));
+
+        $controller = new ClientController($app, $db, $this->createSessionMock($token));
+        $controller->edit(1);
+    }
+
+    public function testUpdatePersistsValidChangesAndRedirects(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec("INSERT INTO client (nom, prenom) VALUES ('Rakoto', 'Miora')");
+        $token = str_repeat('e', 64);
+        $app = $this->createAppMock(new Response(), [
+            '_csrf_token' => $token,
+            'nom' => 'Rakoto',
+            'prenom' => 'Miora',
+            'email' => 'miora@example.test',
+            'telephone' => '0340000000',
+            'adresse' => 'Antananarivo',
+        ]);
+        $app->expects($this->once())
+            ->method('redirect')
+            ->with('/clients/1');
+        $session = $this->createSessionMock($token);
+        $session->expects($this->once())
+            ->method('delete')
+            ->with('client_form_csrf_token');
+
+        $controller = new ClientController($app, $db, $session);
+        $controller->update(1);
+
+        $client = new Client($db);
+        $client->find(1);
+        $this->assertTrue($client->isHydrated());
+        $this->assertSame('miora@example.test', $client->email);
+        $this->assertSame('0340000000', $client->telephone);
+        $this->assertSame('Antananarivo', $client->adresse);
+    }
+
+    public function testUpdateRejectsInvalidInputWithoutChangingClient(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec("INSERT INTO client (nom, email) VALUES ('Rakoto', 'old@example.test')");
+        $token = str_repeat('f', 64);
+        $response = new Response();
+        $app = $this->createAppMock($response, [
+            '_csrf_token' => $token,
+            'nom' => '',
+            'email' => 'invalid',
+        ]);
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/edit', $this->callback(static function (array $data): bool {
+                return $data['client_id'] === 1
+                    && isset($data['errors']['nom'], $data['errors']['email']);
+            }));
+
+        $controller = new ClientController($app, $db, $this->createSessionMock($token));
+        $controller->update(1);
+
+        $client = new Client($db);
+        $client->find(1);
+        $this->assertSame(422, $response->status());
+        $this->assertSame('Rakoto', $client->nom);
+        $this->assertSame('old@example.test', $client->email);
+    }
+
+    public function testUpdateReturns404WhenClientDoesNotExist(): void
+    {
+        $response = new Response();
+        $app = $this->createAppMock($response);
+        $app->expects($this->once())
+            ->method('render')
+            ->with('errors/404', ['identifier' => 999]);
+
+        $controller = new ClientController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $this->createSessionMock(null)
+        );
+        $controller->update(999);
+
+        $this->assertSame(404, $response->status());
     }
 
     /**

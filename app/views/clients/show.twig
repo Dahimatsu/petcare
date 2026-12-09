@@ -6,6 +6,7 @@
 <div class="card">
     <p class="muted"><a href="{{ base_url }}clients">← Tous les clients</a></p>
     <h1>{{ client.prenom ? client.prenom ~ ' ' : '' }}{{ client.nom }}</h1>
+    <p><a href="{{ base_url }}clients/{{ client.id }}/edit">Modifier ce client</a></p>
     {% if client.email %}<p><strong>Email :</strong> {{ client.email }}</p>{% endif %}
     {% if client.telephone %}<p><strong>Téléphone :</strong> {{ client.telephone }}</p>{% endif %}
     {% if client.adresse %}<p><strong>Adresse :</strong> {{ client.adresse }}</p>{% endif %}

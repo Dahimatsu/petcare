@@ -24,6 +24,8 @@ $router->group('', function (Router $router) use ($config) {
             $router->get('/', [ClientController::class, 'index']);
             $router->get('/create', [ClientController::class, 'create']);
             $router->post('/create', [ClientController::class, 'store']);
+            $router->get('/@id:[0-9]+/edit', [ClientController::class, 'edit']);
+            $router->post('/@id:[0-9]+/edit', [ClientController::class, 'update']);
             $router->get('/@id:[0-9]+', [ClientController::class, 'show']);
         });
 

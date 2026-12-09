@@ -87,6 +87,7 @@ class MigrateCommandTest extends TestCase
 
         $db = DatabaseFactory::create($config);
         $this->assertInstanceOf(SimplePdo::class, $db);
+        $this->assertSame(1, (int) $this->fetchScalar($db, 'PRAGMA foreign_keys'));
 
         $db->exec(
             'CREATE TABLE IF NOT EXISTS _migrations (
@@ -152,6 +153,79 @@ class MigrateCommandTest extends TestCase
         }
         $this->assertStringContainsString('Καλημέρα', $statements[0]);
         $this->assertStringContainsString('🚀', $statements[1]);
+    }
+
+    public function testSplitSqlKeepsTriggerBodiesAsSingleStatements(): void
+    {
+        $sql = "CREATE TABLE demo (id INTEGER PRIMARY KEY);\n"
+            . "CREATE TRIGGER demo_trigger AFTER INSERT ON demo\n"
+            . "BEGIN\n"
+            . "    UPDATE demo SET id = NEW.id WHERE id = NEW.id;\n"
+            . "END;\n"
+            . "CREATE INDEX demo_id ON demo(id);\n";
+
+        $cmd = new MigrateCommand([]);
+        $method = new \ReflectionMethod(MigrateCommand::class, 'splitSql');
+        $method->setAccessible(true);
+        /** @var array<int,string> $statements */
+        $statements = $method->invoke($cmd, $sql);
+
+        $this->assertCount(3, $statements);
+        $this->assertStringContainsString('UPDATE demo SET id', $statements[1]);
+        $this->assertStringContainsString('END;', $statements[1]);
+    }
+
+    public function testClinicMigrationsCreateSeedDataAndTriggers(): void
+    {
+        $config = new Config([
+            'database' => [
+                'driver' => 'sqlite',
+                'file_path' => $this->dbPath,
+            ],
+        ]);
+        $db = DatabaseFactory::create($config);
+        $migrationDir = dirname(__DIR__, 2) . '/migrations';
+        $files = [
+            $migrationDir . '/20261209000000_create_clinic_schema.sql',
+            $migrationDir . '/20261209000001_seed_clinic_reference_data.sql',
+        ];
+        $cmd = new MigrateCommand([]);
+        $splitter = new \ReflectionMethod(MigrateCommand::class, 'splitSql');
+        $splitter->setAccessible(true);
+
+        foreach ($files as $file) {
+            $sql = file_get_contents($file);
+            $this->assertNotFalse($sql);
+            /** @var array<int,string> $statements */
+            $statements = $splitter->invoke($cmd, $sql);
+            foreach ($statements as $statement) {
+                $db->exec($statement);
+            }
+        }
+
+        $this->assertSame(4, (int) $this->fetchScalar($db, 'SELECT COUNT(*) FROM role'));
+        $this->assertSame(4, (int) $this->fetchScalar($db, 'SELECT COUNT(*) FROM type_animal'));
+        $this->assertSame(2, (int) $this->fetchScalar($db, 'SELECT COUNT(*) FROM fonction'));
+        $this->assertSame(
+            3,
+            (int) $this->fetchScalar(
+                $db,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_%'"
+            )
+        );
+    }
+
+    /**
+     * @return mixed
+     */
+    private function fetchScalar(SimplePdo $db, string $sql)
+    {
+        $statement = $db->query($sql);
+        if ($statement === false) {
+            throw new \RuntimeException('Unable to run scalar query: ' . $sql);
+        }
+
+        return $statement->fetchColumn();
     }
 
     /**

@@ -50,8 +50,9 @@ That step copies `config_sample.php` → `config.php`, `.env.example` → `.env`
 composer start
 # → http://localhost:8000
 
-# Sample data (posts table + ActiveRecord example)
+# Create the SQLite database (posts demo, clinic schema, and reference data)
 php runway migrate
+# → SQLite file: database.sqlite (override with DB_SQLITE_PATH in .env)
 # → http://localhost:8000/posts
 # → http://localhost:8000/api/posts
 ```

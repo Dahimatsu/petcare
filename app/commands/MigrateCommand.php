@@ -255,13 +255,25 @@ class MigrateCommand extends AbstractBaseCommand
         }
         $body = implode("\n", $cleaned);
 
+        // Keep trigger bodies intact: their internal statements also end in semicolons.
+        $triggerBlocks = [];
+        $body = preg_replace_callback(
+            '/\bCREATE\s+TRIGGER\b.*?\bEND\s*;/is',
+            static function (array $matches) use (&$triggerBlocks): string {
+                $placeholder = '__SQL_TRIGGER_BLOCK_' . count($triggerBlocks) . '__';
+                $triggerBlocks[$placeholder] = $matches[0];
+                return $placeholder . ';';
+            },
+            $body
+        ) ?? $body;
+
         $parts = preg_split('/;\s*[\r\n]+/u', $body);
         $out = [];
         if ($parts !== false) {
             foreach ($parts as $part) {
                 $part = trim($part);
                 if ($part !== '') {
-                    $out[] = $part;
+                    $out[] = $triggerBlocks[$part] ?? $part;
                 }
             }
         }

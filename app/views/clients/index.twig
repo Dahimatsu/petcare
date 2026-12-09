@@ -22,5 +22,16 @@
     {% else %}
         <p class="muted">Aucun client enregistré pour le moment.</p>
     {% endif %}
+    {% if total_pages > 1 %}
+        <nav aria-label="Pagination des clients">
+            {% if current_page > 1 %}
+                <a href="{{ base_url }}clients?page={{ current_page - 1 }}" rel="prev">Précédent</a>
+            {% endif %}
+            <span>Page {{ current_page }} sur {{ total_pages }}</span>
+            {% if current_page < total_pages %}
+                <a href="{{ base_url }}clients?page={{ current_page + 1 }}" rel="next">Suivant</a>
+            {% endif %}
+        </nav>
+    {% endif %}
 </div>
 {% endblock %}

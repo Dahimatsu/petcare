@@ -31,11 +31,23 @@ class ClientController
 
     public function index(): void
     {
+        $perPage = 10;
+        $page = filter_var($this->app->request()->query->page ?? 1, FILTER_VALIDATE_INT);
+        $page = $page !== false && $page > 0 ? $page : 1;
+
         $client = new Client($this->db);
-        $clients = $client->orderByColumn('id', 'DESC')->findAll();
+        $totalClients = $client->count();
+        $totalPages = max(1, (int) ceil($totalClients / $perPage));
+        $page = min($page, $totalPages);
+        $clients = $client->orderByColumn('id', 'DESC')
+            ->limit($perPage)
+            ->offset(($page - 1) * $perPage)
+            ->findAll();
 
         $this->app->render('clients/index', [
             'clients' => $clients,
+            'current_page' => $page,
+            'total_pages' => $totalPages,
         ]);
     }
 

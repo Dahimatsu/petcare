@@ -85,6 +85,12 @@ When adding pages with third-party scripts, styles, or iframes, **update CSP del
 - Do not store passwords in plain text; use `password_hash` / `password_verify` (or a maintained auth library).
 - CSRF protection is **not** shipped by default in this minimal skeleton — if you add cookie-session form POSTs that change state, add CSRF (or equivalent) and document it; see Flight security docs.
 
+### Clinic page access
+
+- Client management routes require an active account with the `Gestionnaire` or `Administrateur` role. The middleware checks the current role and active status in the database on each request, including form submissions.
+- Keep public demonstration routes (such as the sample posts API) separate from clinic data routes.
+- Apply `ClinicManagementMiddleware` to future inventory routes so stock pages and actions stay limited to managers and administrators.
+
 ---
 
 ## Dependencies and debug mode

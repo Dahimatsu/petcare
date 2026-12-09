@@ -100,6 +100,19 @@ $twig->addGlobal('app_env', $config->env());
 // Always trailing slash so {{ base_url }}posts joins correctly under subpaths
 $twig->addGlobal('base_url', $config->baseUrl());
 $twig->addGlobal('auth_user_id', $session->get('auth_user_id'));
+$authRole = null;
+$authUserId = $session->get('auth_user_id');
+if ($db instanceof SimplePdo && is_int($authUserId) && $authUserId > 0) {
+    $roleName = $db->fetchField(
+        'SELECT role.libelle
+         FROM utilisateur
+         INNER JOIN role ON role.id = utilisateur.id_role
+         WHERE utilisateur.id = ? AND utilisateur.actif = 1',
+        [$authUserId]
+    );
+    $authRole = is_string($roleName) ? $roleName : null;
+}
+$twig->addGlobal('auth_role', $authRole);
 $logoutToken = $session->get('deconnexion_csrf_token');
 if (!is_string($logoutToken) || preg_match('/\A[a-f0-9]{64}\z/', $logoutToken) !== 1) {
     $logoutToken = bin2hex(random_bytes(32));

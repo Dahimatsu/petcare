@@ -13,6 +13,7 @@ use App\Controller\ClientController;
 use App\Controller\ConnexionController;
 use App\Controller\InscriptionController;
 use App\Controller\PostController;
+use App\Middleware\ClinicManagementMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
@@ -44,7 +45,7 @@ $router->group('', function (Router $router) use ($config) {
             $router->get('/@id:[0-9]+/delete', [ClientController::class, 'confirmDelete']);
             $router->post('/@id:[0-9]+/delete', [ClientController::class, 'destroy']);
             $router->get('/@id:[0-9]+', [ClientController::class, 'show']);
-        });
+        }, [ClinicManagementMiddleware::class]);
 
         $router->group('/posts', function(Router $router){
             $router->get('/', [PostController::class, 'index']);

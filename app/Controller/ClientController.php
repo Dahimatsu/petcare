@@ -152,6 +152,60 @@ class ClientController
     /**
      * @param string|int $id
      */
+    public function confirmDelete($id): void
+    {
+        $client = $this->findClient($id);
+        if (!$client->isHydrated()) {
+            $this->renderNotFound($id);
+            return;
+        }
+
+        $this->renderDeleteConfirmation($client, $this->getCsrfToken(), [], $this->hasReferences((int) $id));
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function destroy($id): void
+    {
+        $client = $this->findClient($id);
+        if (!$client->isHydrated()) {
+            $this->renderNotFound($id);
+            return;
+        }
+
+        $csrfToken = $this->getCsrfToken();
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken($input, $csrfToken)) {
+            $this->app->response()->status(403);
+            $this->renderDeleteConfirmation(
+                $client,
+                $csrfToken,
+                ['form' => 'Le formulaire a expiré. Veuillez le recharger puis réessayer.'],
+                $this->hasReferences((int) $id)
+            );
+            return;
+        }
+
+        if ($this->hasReferences((int) $id)) {
+            $this->app->response()->status(409);
+            $this->renderDeleteConfirmation(
+                $client,
+                $csrfToken,
+                ['form' => 'Ce client ne peut pas être supprimé car il possède des patients, commandes ou factures associés.'],
+                true
+            );
+            return;
+        }
+
+        $client->delete();
+        $this->session->delete(self::CSRF_TOKEN_KEY);
+        $this->app->redirect('/clients');
+    }
+
+    /**
+     * @param string|int $id
+     */
     public function show($id): void
     {
         $client = $this->findClient($id);
@@ -286,6 +340,40 @@ class ClientController
             'errors' => $errors,
             'values' => $values,
         ]);
+    }
+
+    /**
+     * @param array<string,string> $errors
+     */
+    private function renderDeleteConfirmation(
+        Client $client,
+        string $csrfToken,
+        array $errors,
+        bool $hasReferences
+    ): void {
+        $this->app->render('clients/delete', [
+            'client' => $client,
+            'csrf_token' => $csrfToken,
+            'errors' => $errors,
+            'has_references' => $hasReferences,
+        ]);
+    }
+
+    private function hasReferences(int $clientId): bool
+    {
+        $result = $this->db->fetchField(
+            'SELECT
+                EXISTS (SELECT 1 FROM patient WHERE id_client = ?)
+                OR EXISTS (SELECT 1 FROM commande WHERE id_client = ?)
+                OR EXISTS (SELECT 1 FROM facture WHERE id_client = ?)',
+            [$clientId, $clientId, $clientId]
+        );
+
+        if ($result === false) {
+            throw new \RuntimeException('Unable to check client references before deletion.');
+        }
+
+        return (bool) $result;
     }
 
     /**

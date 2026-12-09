@@ -1,0 +1,29 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Supprimer un client — Petcare{% endblock %}
+
+{% block body %}
+<div class="card">
+    <p class="muted"><a href="{{ base_url }}clients/{{ client.id }}">← Fiche du client</a></p>
+    <h1>Supprimer ce client ?</h1>
+    <p>Confirmez-vous la suppression de <strong>{{ client.prenom ? client.prenom ~ ' ' : '' }}{{ client.nom }}</strong> ?</p>
+    <p>Cette action est définitive.</p>
+
+    {% if errors.form is defined %}
+        <p role="alert">{{ errors.form }}</p>
+    {% endif %}
+
+    {% if has_references %}
+        {% if errors.form is not defined %}
+            <p role="alert">La suppression est impossible tant que ce client possède des patients, commandes ou factures associés.</p>
+        {% endif %}
+    {% else %}
+        <form method="post" action="{{ base_url }}clients/{{ client.id }}/delete">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <button type="submit">Confirmer la suppression</button>
+        </form>
+    {% endif %}
+
+    <p><a href="{{ base_url }}clients/{{ client.id }}">Annuler</a></p>
+</div>
+{% endblock %}

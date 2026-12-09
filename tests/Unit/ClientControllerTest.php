@@ -35,6 +35,9 @@ class ClientControllerTest extends TestCase
                 created_at TEXT NOT NULL DEFAULT (datetime(\'now\'))
             )'
         );
+        $db->exec('CREATE TABLE patient (id INTEGER PRIMARY KEY, id_client INTEGER NOT NULL REFERENCES client(id))');
+        $db->exec('CREATE TABLE commande (id INTEGER PRIMARY KEY, id_client INTEGER NOT NULL REFERENCES client(id))');
+        $db->exec('CREATE TABLE facture (id INTEGER PRIMARY KEY, id_client INTEGER NOT NULL REFERENCES client(id))');
     }
 
     protected function tearDown(): void
@@ -302,6 +305,86 @@ class ClientControllerTest extends TestCase
         $controller->update(999);
 
         $this->assertSame(404, $response->status());
+    }
+
+    public function testConfirmDeleteRendersConfirmationAndCsrfToken(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec("INSERT INTO client (nom) VALUES ('Rakoto')");
+        $token = str_repeat('a', 64);
+        $app = $this->createAppMock(new Response());
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/delete', $this->callback(static function (array $data) use ($token): bool {
+                return $data['client'] instanceof Client
+                    && $data['client']->nom === 'Rakoto'
+                    && $data['csrf_token'] === $token
+                    && $data['has_references'] === false;
+            }));
+
+        $controller = new ClientController($app, $db, $this->createSessionMock($token));
+        $controller->confirmDelete(1);
+    }
+
+    public function testDestroyDeletesUnreferencedClientAndRedirects(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec("INSERT INTO client (nom) VALUES ('Rakoto')");
+        $token = str_repeat('b', 64);
+        $app = $this->createAppMock(new Response(), ['_csrf_token' => $token]);
+        $app->expects($this->once())
+            ->method('redirect')
+            ->with('/clients');
+        $session = $this->createSessionMock($token);
+        $session->expects($this->once())
+            ->method('delete')
+            ->with('client_form_csrf_token');
+
+        $controller = new ClientController($app, $db, $session);
+        $controller->destroy(1);
+
+        $this->assertSame(0, (int) $this->fetchScalar($db, 'SELECT COUNT(*) FROM client'));
+    }
+
+    public function testDestroyRejectsClientWithRelatedRecords(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec("INSERT INTO client (nom) VALUES ('Rakoto')");
+        $db->exec('INSERT INTO patient (id, id_client) VALUES (1, 1)');
+        $token = str_repeat('c', 64);
+        $response = new Response();
+        $app = $this->createAppMock($response, ['_csrf_token' => $token]);
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/delete', $this->callback(static function (array $data): bool {
+                return $data['has_references'] === true
+                    && isset($data['errors']['form']);
+            }));
+
+        $controller = new ClientController($app, $db, $this->createSessionMock($token));
+        $controller->destroy(1);
+
+        $this->assertSame(409, $response->status());
+        $this->assertSame(1, (int) $this->fetchScalar($db, 'SELECT COUNT(*) FROM client'));
+    }
+
+    public function testDestroyRejectsInvalidCsrfToken(): void
+    {
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $db->exec("INSERT INTO client (nom) VALUES ('Rakoto')");
+        $response = new Response();
+        $app = $this->createAppMock($response, ['_csrf_token' => 'invalid']);
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/delete', $this->callback(static function (array $data): bool {
+                return isset($data['errors']['form']);
+            }));
+
+        $controller = new ClientController($app, $db, $this->createSessionMock(str_repeat('d', 64)));
+        $controller->destroy(1);
+
+        $this->assertSame(403, $response->status());
+        $this->assertSame(1, (int) $this->fetchScalar($db, 'SELECT COUNT(*) FROM client'));
     }
 
     /**

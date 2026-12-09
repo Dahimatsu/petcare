@@ -9,7 +9,10 @@ use App\Model\Client;
 use App\Utils\Config;
 use App\Utils\DatabaseFactory;
 use flight\Engine;
+use flight\net\Request;
 use flight\net\Response;
+use flight\Session;
+use flight\util\Collection;
 use PHPUnit\Framework\TestCase;
 
 class ClientControllerTest extends TestCase
@@ -49,7 +52,11 @@ class ClientControllerTest extends TestCase
             ->method('render')
             ->with('errors/404', ['identifier' => 999]);
 
-        $controller = new ClientController($app, DatabaseFactory::create($this->databaseConfig()));
+        $controller = new ClientController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $this->createSessionMock(null)
+        );
         $controller->show(999);
 
         $this->assertSame(404, $response->status());
@@ -70,22 +77,161 @@ class ClientControllerTest extends TestCase
                     && $data['client']->nom === 'Rakoto';
             }));
 
-        $controller = new ClientController($app, $db);
+        $controller = new ClientController($app, $db, $this->createSessionMock(null));
         $controller->show(1);
+    }
+
+    public function testCreateRendersFormWithSessionCsrfToken(): void
+    {
+        $tokenWasStored = false;
+        $session = $this->createSessionMock(null);
+        $session->expects($this->once())
+            ->method('set')
+            ->with(
+                'client_create_csrf_token',
+                $this->callback(static function ($token) use (&$tokenWasStored): bool {
+                    $tokenWasStored = is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1;
+                    return $tokenWasStored;
+                })
+            );
+
+        $app = $this->createAppMock(new Response());
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/create', $this->callback(static function (array $data): bool {
+                return isset($data['csrf_token'])
+                    && preg_match('/\A[a-f0-9]{64}\z/', $data['csrf_token']) === 1
+                    && $data['values']['nom'] === ''
+                    && $data['errors'] === [];
+            }));
+
+        $controller = new ClientController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $session
+        );
+        $controller->create();
+
+        $this->assertTrue($tokenWasStored);
+    }
+
+    public function testStoreRejectsMissingNameAndInvalidEmailWithoutSaving(): void
+    {
+        $token = str_repeat('a', 64);
+        $response = new Response();
+        $app = $this->createAppMock($response, [
+            '_csrf_token' => $token,
+            'nom' => '   ',
+            'email' => 'not-an-email',
+            'prenom' => ' Miora ',
+        ]);
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/create', $this->callback(static function (array $data): bool {
+                return $data['values']['nom'] === ''
+                    && $data['values']['prenom'] === 'Miora'
+                    && isset($data['errors']['nom'], $data['errors']['email']);
+            }));
+
+        $controller = new ClientController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $this->createSessionMock($token)
+        );
+        $controller->store();
+
+        $this->assertSame(422, $response->status());
+        $this->assertSame(0, (int) $this->fetchScalar(
+            DatabaseFactory::create($this->databaseConfig()),
+            'SELECT COUNT(*) FROM client'
+        ));
+    }
+
+    public function testStoreRejectsInvalidCsrfToken(): void
+    {
+        $response = new Response();
+        $app = $this->createAppMock($response, [
+            '_csrf_token' => 'wrong-token',
+            'nom' => 'Rakoto',
+        ]);
+        $app->expects($this->once())
+            ->method('render')
+            ->with('clients/create', $this->callback(static function (array $data): bool {
+                return isset($data['errors']['form']);
+            }));
+
+        $controller = new ClientController(
+            $app,
+            DatabaseFactory::create($this->databaseConfig()),
+            $this->createSessionMock(str_repeat('b', 64))
+        );
+        $controller->store();
+
+        $this->assertSame(403, $response->status());
+    }
+
+    public function testStorePersistsValidClientAndRedirectsToDetails(): void
+    {
+        $token = str_repeat('c', 64);
+        $db = DatabaseFactory::create($this->databaseConfig());
+        $app = $this->createAppMock(new Response(), [
+            '_csrf_token' => $token,
+            'nom' => ' Rakoto ',
+            'prenom' => ' Miora ',
+            'email' => 'miora@example.test',
+            'telephone' => '',
+            'adresse' => ' Antananarivo ',
+        ]);
+        $app->expects($this->once())
+            ->method('redirect')
+            ->with('/clients/1');
+        $session = $this->createSessionMock($token);
+        $session->expects($this->once())
+            ->method('delete')
+            ->with('client_create_csrf_token');
+
+        $controller = new ClientController($app, $db, $session);
+        $controller->store();
+
+        $client = new Client($db);
+        $client->find(1);
+        $this->assertTrue($client->isHydrated());
+        $this->assertSame('Rakoto', $client->nom);
+        $this->assertSame('Miora', $client->prenom);
+        $this->assertSame('miora@example.test', $client->email);
+        $this->assertNull($client->telephone);
+        $this->assertSame('Antananarivo', $client->adresse);
     }
 
     /**
      * @return Engine&\PHPUnit\Framework\MockObject\MockObject
+     * @param array<string,mixed> $postData
      */
-    private function createAppMock(Response $response): Engine
+    private function createAppMock(Response $response, array $postData = []): Engine
     {
         $app = $this->getMockBuilder(Engine::class)
             ->disableOriginalConstructor()
-            ->addMethods(['render', 'response'])
+            ->addMethods(['render', 'response', 'request', 'redirect'])
             ->getMock();
         $app->method('response')->willReturn($response);
+        $request = new Request();
+        $request->data = new Collection($postData);
+        $app->method('request')->willReturn($request);
 
         return $app;
+    }
+
+    /**
+     * @return Session&\PHPUnit\Framework\MockObject\MockObject
+     */
+    private function createSessionMock(?string $token): Session
+    {
+        $session = $this->getMockBuilder(Session::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $session->method('get')->willReturn($token);
+
+        return $session;
     }
 
     private function databaseConfig(): Config
@@ -96,5 +242,18 @@ class ClientControllerTest extends TestCase
                 'file_path' => $this->dbPath,
             ],
         ]);
+    }
+
+    /**
+     * @return mixed
+     */
+    private function fetchScalar(\flight\database\SimplePdo $db, string $sql)
+    {
+        $statement = $db->query($sql);
+        if ($statement === false) {
+            throw new \RuntimeException('Unable to run scalar query: ' . $sql);
+        }
+
+        return $statement->fetchColumn();
     }
 }

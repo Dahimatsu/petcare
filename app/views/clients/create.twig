@@ -1,0 +1,59 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Créer un client — Petcare{% endblock %}
+
+{% block body %}
+<div class="card">
+    <p class="muted"><a href="{{ base_url }}clients">← Tous les clients</a></p>
+    <h1>Créer un client</h1>
+
+    {% if errors.form is defined %}
+        <p role="alert">{{ errors.form }}</p>
+    {% endif %}
+
+    <form method="post" action="{{ base_url }}clients/create">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+        <p>
+            <label for="nom">Nom <span aria-hidden="true">*</span></label><br>
+            <input id="nom" name="nom" type="text" value="{{ values.nom }}"
+                   autocomplete="family-name" required
+                   {% if errors.nom is defined %}aria-invalid="true"{% endif %}>
+            {% if errors.nom is defined %}<br><span role="alert">{{ errors.nom }}</span>{% endif %}
+        </p>
+
+        <p>
+            <label for="prenom">Prénom</label><br>
+            <input id="prenom" name="prenom" type="text" value="{{ values.prenom }}"
+                   autocomplete="given-name"
+                   {% if errors.prenom is defined %}aria-invalid="true"{% endif %}>
+            {% if errors.prenom is defined %}<br><span role="alert">{{ errors.prenom }}</span>{% endif %}
+        </p>
+
+        <p>
+            <label for="email">E-mail</label><br>
+            <input id="email" name="email" type="email" value="{{ values.email }}"
+                   autocomplete="email"
+                   {% if errors.email is defined %}aria-invalid="true"{% endif %}>
+            {% if errors.email is defined %}<br><span role="alert">{{ errors.email }}</span>{% endif %}
+        </p>
+
+        <p>
+            <label for="telephone">Téléphone</label><br>
+            <input id="telephone" name="telephone" type="tel" value="{{ values.telephone }}"
+                   autocomplete="tel"
+                   {% if errors.telephone is defined %}aria-invalid="true"{% endif %}>
+            {% if errors.telephone is defined %}<br><span role="alert">{{ errors.telephone }}</span>{% endif %}
+        </p>
+
+        <p>
+            <label for="adresse">Adresse</label><br>
+            <textarea id="adresse" name="adresse" autocomplete="street-address"
+                      {% if errors.adresse is defined %}aria-invalid="true"{% endif %}>{{ values.adresse }}</textarea>
+            {% if errors.adresse is defined %}<br><span role="alert">{{ errors.adresse }}</span>{% endif %}
+        </p>
+
+        <button type="submit">Enregistrer le client</button>
+    </form>
+</div>
+{% endblock %}

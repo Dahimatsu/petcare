@@ -5,6 +5,7 @@
 {% block body %}
 <div class="card">
     <h1>Clients</h1>
+    <p><a href="{{ base_url }}clients/create">Créer un client</a></p>
     {% if clients %}
         <ul class="posts">
             {% for client in clients %}

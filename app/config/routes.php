@@ -22,6 +22,8 @@ $router->group('', function (Router $router) use ($config) {
     if (DatabaseFactory::isEnabled($config)) {
         $router->group('/clients', function (Router $router) {
             $router->get('/', [ClientController::class, 'index']);
+            $router->get('/create', [ClientController::class, 'create']);
+            $router->post('/create', [ClientController::class, 'store']);
             $router->get('/@id:[0-9]+', [ClientController::class, 'show']);
         });
 
